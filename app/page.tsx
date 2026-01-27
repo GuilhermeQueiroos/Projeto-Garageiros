@@ -1,65 +1,128 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState, useEffect } from "react";
+import Link from "next/link";
+
+export default function Page() {
+  const [carros, setCarros] = useState([]);
+
+  // Busca os carros do banco de dados ao carregar a página
+  async function carregarCarros() {
+    try {
+      const res = await fetch("/api/carros");
+      const data = await res.json();
+      if (res.ok) {
+        // Mostra apenas carros com status "DISPONIVEL" no catálogo
+        const disponiveis = data.filter((c: any) => c.status === "DISPONIVEL");
+        setCarros(disponiveis);
+      }
+    } catch (error) {
+      console.error("Erro ao carregar catálogo:", error);
+    }
+  }
+
+  useEffect(() => {
+    carregarCarros();
+  }, []);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="container-geral">
+      {/* HEADER */}
+      <header className="header-elite">
+        <div className="logo">
+          IMPERADOR<span>MOTORS</span>
+        </div>
+
+        <div className="catalogo-titulo">
+          <h1>Catálogo de Elite</h1>
+        </div>
+
+        <div className="acoes">
+          <Link href="/login" className="btn-admin">
+            Área do Proprietário
+          </Link>
+        </div>
+      </header>
+
+      {/* GRID DE CARROS DINÂMICO */}
+      <main className="grid-catalogo">
+        {carros.length === 0 ? (
+          <p
+            style={{
+              textAlign: "center",
+              gridColumn: "1/-1",
+              padding: "50px",
+              color: "#888",
+            }}
+          >
+            Nenhum veículo disponível no momento.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        ) : (
+          carros.map((carro: any) => (
+            <div key={carro.id} className="premium-card">
+              <div className="car-image-container">
+                {carro.fotoUrl ? (
+                  <img
+                    src={carro.fotoUrl}
+                    alt={`${carro.marca} ${carro.modelo}`}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      background: "#eee",
+                      height: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: "#ccc",
+                    }}
+                  >
+                    SEM FOTO
+                  </div>
+                )}
+              </div>
+
+              <h3 style={titleStyle}>
+                {carro.marca} {carro.modelo}
+              </h3>
+
+              <p style={infoStyle}>
+                {carro.ano} • {Number(carro.km).toLocaleString("pt-BR")} KM •{" "}
+                {carro.cor || "COR NÃO INFORMADA"}
+              </p>
+
+              <div style={priceStyle}>
+                R$ {Number(carro.preco).toLocaleString("pt-BR")}
+              </div>
+            </div>
+          ))
+        )}
       </main>
     </div>
   );
 }
+
+// Estilos rápidos para manter o padrão "Elite"
+const titleStyle = {
+  margin: "0",
+  fontSize: "1.1rem",
+  fontWeight: "900",
+  textTransform: "uppercase" as "uppercase",
+};
+const infoStyle = {
+  color: "#666",
+  fontSize: "0.8rem",
+  margin: "5px 0",
+  fontStyle: "italic",
+};
+const priceStyle = {
+  fontSize: "1.3rem",
+  fontWeight: "900",
+  marginTop: "10px",
+  color: "#000",
+};

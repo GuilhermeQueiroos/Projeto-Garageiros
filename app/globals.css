@@ -1,26 +1,131 @@
-@import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* RESET PADRÃO */
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  padding: 0;
+  background-color: #fdfdfd;
+  color: #000000;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* CONTAINER PRINCIPAL */
+.container-geral {
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* HEADER ORIGINAL (AJUSTADO) */
+.header-elite {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 40px 0;
+  border-bottom: 2px solid #eeeeee;
+  margin-bottom: 50px;
+}
+
+.logo {
+  font-size: 1.5rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -1px;
+}
+
+.logo span {
+  color: #800000;
+}
+
+.catalogo-titulo {
+  text-align: center;
+}
+
+.catalogo-titulo h1 {
+  margin: 0;
+  font-size: 1.8rem; /* Reduzi um pouco para equilibrar com os cards menores */
+  font-weight: 900;
+  text-transform: uppercase;
+  font-style: italic;
+}
+
+/* BOTÃO DE ELITE */
+.btn-admin {
+  background-color: #000000;
+  color: #ffffff;
+  padding: 10px 20px; /* Levemente menor para sofisticação */
+  font-weight: 900;
+  text-transform: uppercase;
+  font-style: italic;
+  transition: all 0.3s ease;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.btn-admin:hover {
+  background-color: #800000;
+  transform: translateY(-3px);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* GRID DE CATÁLOGO (AJUSTADO PARA MAIS COLUNAS) */
+.grid-catalogo {
+  display: grid;
+  /* Mudado para 260px para caberem mais veículos por linha */
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 25px; /* Espaçamento mais elegante */
+  width: 100%;
+}
+
+/* CARD PREMIUM (MAIS COMPACTO) */
+.premium-card {
+  position: relative;
+  background-color: #ffffff;
+  padding: 15px; /* Reduzi o padding interno */
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+  border: 1px solid #f0f0f0;
+  transition: all 0.5s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.premium-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.12);
+}
+
+.premium-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 5px;
+  height: 0;
+  background-color: #800000;
+  transition: all 0.5s ease;
+}
+
+.premium-card:hover::before {
+  height: 100%;
+}
+
+/* ESTILO PARA A IMAGEM DO CARRO */
+.car-image-container {
+  width: 100%;
+  height: 160px; /* Altura reduzida para o card menor */
+  background-color: #eee;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.car-image-container img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.premium-card:hover .car-image-container img {
+  transform: scale(1.1); /* Efeito de zoom no hover */
 }

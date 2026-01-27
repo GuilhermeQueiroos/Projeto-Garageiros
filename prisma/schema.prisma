@@ -1,0 +1,29 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Carro {
+  id        Int      @id @default(autoincrement())
+  marca     String
+  modelo    String
+  ano       Int
+  preco     Float
+  km        Int?     // Adicionado o ? para ser opcional
+  cor       String?  // Adicionado o ? para ser opcional
+  fotoUrl   String?
+  status    String   @default("DISPONIVEL")
+  createdAt DateTime @default(now())
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String   // Vamos salvar a senha aqui
+  name      String?
+  createdAt DateTime @default(now())
+} 

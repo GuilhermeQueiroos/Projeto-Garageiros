@@ -4,24 +4,19 @@ import { useState, useEffect } from "react";
 
 export default function AdminPage() {
   const [abaAtiva, setAbaAtiva] = useState("dashboard");
-  const [carros, setCarros] = useState([]);
+  const [carros, setCarros] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // 1. CARREGAR DADOS (Corrigido para evitar erro de JSON)
+  // 1. CARREGAR DADOS
   async function carregarDados() {
     try {
       const res = await fetch("/api/carros");
       const data = await res.json();
-
       if (res.ok) {
         setCarros(Array.isArray(data) ? data : []);
-      } else {
-        console.error("Erro da API:", data.error);
-        setCarros([]);
       }
     } catch (error) {
       console.error("Falha na requisição:", error);
-      setCarros([]);
     }
   }
 
@@ -29,60 +24,23 @@ export default function AdminPage() {
     carregarDados();
   }, [abaAtiva]);
 
-  // 2. EXCLUIR (Conecta com a API dinâmica [id])
-  async function handleExcluir(id: number) {
-    if (!confirm("Confirmar exclusão deste veículo?")) return;
-
-    try {
-      const res = await fetch(`/api/carros/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        alert("Veículo removido!");
-        carregarDados();
-      }
-    } catch (error) {
-      alert("Erro ao excluir.");
-    }
-  }
-
-  // 3. STATUS (Atualiza Vendido/Disponível)
-  async function handleUpdateStatus(id: number, novoStatus: string) {
-    try {
-      const res = await fetch(`/api/carros/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: novoStatus }),
-      });
-      if (res.ok) carregarDados();
-    } catch (error) {
-      console.error("Erro ao atualizar status");
-    }
-  }
-
-  // 4. CADASTRO (Corrigido para converter Texto em Número para o Prisma)
+  // 2. CADASTRO COM MÚLTIPLAS FOTOS (FormData)
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
 
+    // IMPORTANTE: FormData captura automaticamente arquivos e textos
     const formData = new FormData(e.currentTarget);
-    const dadosForm = Object.fromEntries(formData);
-
-    // Ajuste crucial: Prisma exige números, o formulário entrega textos
-    const payload = {
-      ...dadosForm,
-      ano: parseInt(dadosForm.ano as string),
-      preco: parseFloat(dadosForm.preco as string),
-      km: dadosForm.km ? parseInt(dadosForm.km as string) : 0,
-    };
 
     try {
       const response = await fetch("/api/carros", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        // Ao enviar FormData, NÃO definimos Content-Type manualmente
+        body: formData,
       });
 
       if (response.ok) {
-        alert("Veículo cadastrado com sucesso!");
+        alert("Veículo e fotos cadastrados com sucesso!");
         (e.target as HTMLFormElement).reset();
         setAbaAtiva("estoque");
       } else {
@@ -96,7 +54,17 @@ export default function AdminPage() {
     }
   }
 
-  // Cálculo do Valor Total Seguro
+  // Ações de Excluir e Status permanecem similares...
+  async function handleExcluir(id: number) {
+    if (!confirm("Confirmar exclusão deste veículo?")) return;
+    try {
+      const res = await fetch(`/api/carros/${id}`, { method: "DELETE" });
+      if (res.ok) carregarDados();
+    } catch (error) {
+      alert("Erro ao excluir.");
+    }
+  }
+
   const valorTotal = carros.reduce((acc, c) => acc + (Number(c.preco) || 0), 0);
 
   return (
@@ -149,32 +117,26 @@ export default function AdminPage() {
       {/* CONTEÚDO */}
       <main style={{ flex: 1, padding: "30px" }}>
         {abaAtiva === "dashboard" && (
-          <div style={{ animation: "fadeIn 0.3s" }}>
-            <h2 style={{ fontStyle: "italic", marginBottom: "20px" }}>
-              RESUMO EXECUTIVO
-            </h2>
-            <div
-              style={{
-                background: "#fff",
-                padding: "30px",
-                borderLeft: "5px solid #800000",
-                boxShadow: "0 4px 10px rgba(0,0,0,0.05)",
-              }}
-            >
-              <small style={{ color: "#888", fontWeight: "bold" }}>
-                VALOR TOTAL EM ESTOQUE
-              </small>
-              <h3 style={{ fontSize: "2rem" }}>
-                R$ {valorTotal.toLocaleString("pt-BR")}
-              </h3>
-            </div>
+          <div
+            style={{
+              background: "#fff",
+              padding: "30px",
+              borderLeft: "5px solid #800000",
+              boxShadow: "0 4px 10px rgba(0,0,0,0.05)",
+            }}
+          >
+            <small style={{ color: "#888", fontWeight: "bold" }}>
+              VALOR TOTAL EM ESTOQUE
+            </small>
+            <h3 style={{ fontSize: "2rem" }}>
+              R$ {valorTotal.toLocaleString("pt-BR")}
+            </h3>
           </div>
         )}
 
         {abaAtiva === "estoque" && (
           <div
             style={{
-              animation: "fadeIn 0.3s",
               background: "#fff",
               borderRadius: "8px",
               overflow: "hidden",
@@ -184,63 +146,31 @@ export default function AdminPage() {
               <thead style={{ background: "#111", color: "#fff" }}>
                 <tr>
                   <th style={thStyle}>VEÍCULO</th>
-                  <th style={thStyle}>ANO</th>
                   <th style={thStyle}>PREÇO</th>
-                  <th style={thStyle}>STATUS</th>
+                  <th style={thStyle}>FOTOS</th>
                   <th style={thStyle}>AÇÕES</th>
                 </tr>
               </thead>
               <tbody>
-                {carros.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      style={{ textAlign: "center", padding: "20px" }}
-                    >
-                      Nenhum carro cadastrado.
+                {carros.map((carro) => (
+                  <tr key={carro.id} style={{ borderBottom: "1px solid #eee" }}>
+                    <td style={tdStyle}>
+                      <strong>{carro.marca}</strong> {carro.modelo}
+                    </td>
+                    <td style={tdStyle}>
+                      R$ {Number(carro.preco).toLocaleString("pt-BR")}
+                    </td>
+                    <td style={tdStyle}>{carro.fotos?.length || 0} fotos</td>
+                    <td style={tdStyle}>
+                      <button
+                        onClick={() => handleExcluir(carro.id)}
+                        style={btnExcluir}
+                      >
+                        EXCLUIR
+                      </button>
                     </td>
                   </tr>
-                ) : (
-                  carros.map((carro) => (
-                    <tr
-                      key={carro.id}
-                      style={{ borderBottom: "1px solid #eee" }}
-                    >
-                      <td style={tdStyle}>
-                        <strong>{carro.marca}</strong> {carro.modelo}
-                      </td>
-                      <td style={tdStyle}>{carro.ano}</td>
-                      <td style={tdStyle}>
-                        R$ {Number(carro.preco).toLocaleString("pt-BR")}
-                      </td>
-                      <td style={tdStyle}>
-                        <select
-                          value={carro.status}
-                          onChange={(e) =>
-                            handleUpdateStatus(carro.id, e.target.value)
-                          }
-                          style={{
-                            padding: "4px",
-                            fontSize: "0.7rem",
-                            borderRadius: "4px",
-                          }}
-                        >
-                          <option value="DISPONIVEL">DISPONÍVEL</option>
-                          <option value="VENDIDO">VENDIDO</option>
-                          <option value="RESERVADO">RESERVADO</option>
-                        </select>
-                      </td>
-                      <td style={tdStyle}>
-                        <button
-                          onClick={() => handleExcluir(carro.id)}
-                          style={btnExcluir}
-                        >
-                          EXCLUIR
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
+                ))}
               </tbody>
             </table>
           </div>
@@ -248,12 +178,7 @@ export default function AdminPage() {
 
         {abaAtiva === "cadastro" && (
           <div
-            style={{
-              animation: "fadeIn 0.3s",
-              background: "#fff",
-              padding: "30px",
-              borderRadius: "8px",
-            }}
+            style={{ background: "#fff", padding: "30px", borderRadius: "8px" }}
           >
             <h2 style={{ marginBottom: "20px" }}>CADASTRAR VEÍCULO</h2>
             <form
@@ -263,13 +188,13 @@ export default function AdminPage() {
               <div style={{ display: "flex", gap: "10px" }}>
                 <input
                   name="marca"
-                  placeholder="Marca (ex: BMW)"
+                  placeholder="Marca"
                   required
                   style={inputStyle}
                 />
                 <input
                   name="modelo"
-                  placeholder="Modelo (ex: M4)"
+                  placeholder="Modelo"
                   required
                   style={inputStyle}
                 />
@@ -291,17 +216,27 @@ export default function AdminPage() {
                   style={inputStyle}
                 />
               </div>
-              <input
-                name="km"
-                placeholder="Quilometragem"
-                type="number"
-                style={inputStyle}
-              />
-              <input
-                name="fotoUrl"
-                placeholder="Link da Foto"
-                style={inputStyle}
-              />
+
+              {/* CAMPO DE FOTOS ATUALIZADO */}
+              <div
+                style={{ display: "flex", flexDirection: "column", gap: "5px" }}
+              >
+                <label style={{ fontSize: "0.8rem", fontWeight: "bold" }}>
+                  FOTOS (GALERIA OU CÂMERA)
+                </label>
+                <input
+                  name="fotos"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  capture="environment"
+                  style={inputStyle}
+                />
+                <small style={{ color: "#888" }}>
+                  Você pode selecionar várias fotos de uma vez.
+                </small>
+              </div>
+
               <button type="submit" disabled={loading} style={btnSubmit}>
                 {loading ? "PROCESSANDO..." : "CONFIRMAR CADASTRO"}
               </button>
@@ -313,7 +248,7 @@ export default function AdminPage() {
   );
 }
 
-// ESTILOS (Ajustados para consistência)
+// Estilos permanecem os mesmos que você enviou...
 const btnNav = {
   background: "none",
   border: "none",

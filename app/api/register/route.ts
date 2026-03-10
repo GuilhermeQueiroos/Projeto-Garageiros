@@ -1,33 +1,43 @@
-import { PrismaClient } from "@prisma/client";
-import { NextResponse } from "next/server";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
+import { ApiResponse } from "@/lib/api-response";
+import bcrypt from "bcryptjs";
 
 export async function POST(request: Request) {
   try {
     const { email, password, name } = await request.json();
+
+    if (!email || !password || !name) {
+      return ApiResponse.error("Todos os campos são obrigatórios", 400);
+    }
 
     const existe = await prisma.user.findUnique({
       where: { email },
     });
 
     if (existe) {
-      return NextResponse.json(
-        { error: "E-mail já cadastrado" },
-        { status: 400 }
-      );
+      return ApiResponse.error("E-mail já cadastrado", 400);
     }
+
+    // 🔐 Criptografar senha corretamente
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     const novoUsuario = await prisma.user.create({
       data: {
-        email: email,
-        password: password,
-        name: name,
+        email,
+        name,
+        password: hashedPassword,
+        role: "USER",
       },
     });
 
-    return NextResponse.json(novoUsuario);
+    // ❗ Nunca retornar senha
+    return ApiResponse.success({
+      id: novoUsuario.id,
+      email: novoUsuario.email,
+      name: novoUsuario.name,
+    });
   } catch (error) {
-    return NextResponse.json({ error: "Erro ao cadastrar" }, { status: 500 });
+    console.error(error);
+    return ApiResponse.error("Erro ao cadastrar", 500);
   }
 }

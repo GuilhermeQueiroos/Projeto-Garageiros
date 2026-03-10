@@ -1,69 +1,88 @@
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { ApiResponse } from "@/lib/api-response";
+import { carroSchema } from "@/lib/validations/carro";
+import { writeFile, mkdir } from "fs/promises";
+import { join } from "path";
 
-// BUSCAR CARROS
+// =============================
+// ✅ GET - LISTAR CARROS
+// =============================
 export async function GET() {
   try {
     const carros = await prisma.carro.findMany({
-      orderBy: { createdAt: "desc" },
-    });
-    return NextResponse.json(carros);
-  } catch (error) {
-    console.error("Erro ao buscar carros:", error);
-    return NextResponse.json(
-      { error: "Erro ao buscar dados no banco" },
-      { status: 500 }
-    );
-  }
-}
-
-// SALVAR NOVO CARRO
-export async function POST(request: Request) {
-  try {
-    const data = await request.json();
-
-    // 1. Validação de campos obrigatórios
-    if (!data.marca || !data.modelo || !data.ano || !data.preco) {
-      return NextResponse.json(
-        { error: "Marca, modelo, ano e preço são obrigatórios" },
-        { status: 400 }
-      );
-    }
-
-    // 2. Tratamento seguro de números (Evita erro de NaN no Prisma)
-    const anoVerificado = parseInt(String(data.ano));
-    const precoVerificado = parseFloat(String(data.preco));
-    const kmVerificado = data.km ? parseInt(String(data.km)) : 0;
-
-    if (isNaN(anoVerificado) || isNaN(precoVerificado)) {
-      return NextResponse.json(
-        { error: "Ano e Preço devem ser valores numéricos válidos" },
-        { status: 400 }
-      );
-    }
-
-    // 3. Criação no Banco de Dados
-    const novoCarro = await prisma.carro.create({
-      data: {
-        marca: data.marca,
-        modelo: data.modelo,
-        ano: anoVerificado,
-        preco: precoVerificado,
-        km: kmVerificado,
-        cor: data.cor || null, // Se vier vazio, salva como null no SQLite
-        fotoUrl: data.fotoUrl || null,
-        status: data.status || "DISPONIVEL",
+      include: {
+        fotos: true,
+      },
+      orderBy: {
+        id: "desc", // 🔥 mais seguro que createdAt (caso não exista no schema)
       },
     });
 
-    return NextResponse.json(novoCarro, { status: 201 });
-  } catch (error: any) {
-    console.error("ERRO CRÍTICO NO POST:", error);
+    return ApiResponse.success(carros ?? []);
+  } catch (error) {
+    console.error("Erro ao buscar carros:", error);
+    return ApiResponse.error("Erro ao buscar veículos.", 500);
+  }
+}
 
-    // Se o erro for do Prisma por causa de dados mal formados
-    return NextResponse.json(
-      { error: "Falha ao salvar no banco. Verifique os dados enviados." },
-      { status: 500 }
-    );
+// =============================
+// ✅ POST - CADASTRAR CARRO
+// =============================
+export async function POST(request: Request) {
+  try {
+    const formData = await request.formData();
+
+    const dadosParaValidar = {
+      marca: String(formData.get("marca") ?? ""),
+      modelo: String(formData.get("modelo") ?? ""),
+      ano: formData.get("ano") ? Number(formData.get("ano")) : null,
+      preco: formData.get("preco") ? Number(formData.get("preco")) : null,
+      km: formData.get("km") ? Number(formData.get("km")) : null,
+      cor: String(formData.get("cor") ?? ""),
+      status: "DISPONIVEL",
+    };
+
+    const validacao = carroSchema.safeParse(dadosParaValidar);
+
+    if (!validacao.success) {
+      return ApiResponse.error(validacao.error.issues[0].message);
+    }
+
+    // 🔥 Cria o carro
+    const carro = await prisma.carro.create({
+      data: validacao.data,
+    });
+
+    // 📂 Upload das fotos
+    const uploadDir = join(process.cwd(), "public/uploads");
+    await mkdir(uploadDir, { recursive: true });
+
+    const fotos = formData.getAll("fotos") as File[];
+
+    if (fotos.length > 0) {
+      for (const foto of fotos) {
+        if (foto && foto.size > 0) {
+          const bytes = await foto.arrayBuffer();
+          const buffer = Buffer.from(bytes);
+
+          const nomeArquivo = `${Date.now()}-${foto.name.replace(/\s+/g, "-")}`;
+          const caminho = join(uploadDir, nomeArquivo);
+
+          await writeFile(caminho, buffer);
+
+          await prisma.foto.create({
+            data: {
+              url: `/uploads/${nomeArquivo}`,
+              carroId: carro.id,
+            },
+          });
+        }
+      }
+    }
+
+    return ApiResponse.success(carro);
+  } catch (error) {
+    console.error("Erro no cadastro:", error);
+    return ApiResponse.error("Erro interno ao salvar veículo.", 500);
   }
 }

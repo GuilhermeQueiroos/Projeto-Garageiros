@@ -7,23 +7,85 @@ datasource db {
   url      = "file:./dev.db"
 }
 
+///////////////////////////////////////////////////////
+// ENUM DE STATUS DO CARRO
+///////////////////////////////////////////////////////
+
+enum StatusCarro {
+  DISPONIVEL
+  VENDIDO
+  RESERVADO
+}
+
+///////////////////////////////////////////////////////
+// ENUM DE ROLE DO USUÁRIO
+///////////////////////////////////////////////////////
+
+enum Role {
+  ADMIN
+  USER
+}
+
+///////////////////////////////////////////////////////
+// MODELO DE CARRO
+///////////////////////////////////////////////////////
+
 model Carro {
-  id        Int      @id @default(autoincrement())
+  id        Int         @id @default(autoincrement())
+
   marca     String
   modelo    String
   ano       Int
-  preco     Float
-  km        Int?     // Adicionado o ? para ser opcional
-  cor       String?  // Adicionado o ? para ser opcional
-  fotoUrl   String?
-  status    String   @default("DISPONIVEL")
-  createdAt DateTime @default(now())
+
+  // Compatível com SQLite
+  preco     Decimal
+
+  km        Int         @default(0)
+  cor       String?
+
+  status    StatusCarro @default(DISPONIVEL)
+
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  fotos     Foto[]
+
+  @@index([marca])
+  @@index([status])
+  @@index([ano])
 }
 
-model User {
+///////////////////////////////////////////////////////
+// MODELO DE FOTO
+///////////////////////////////////////////////////////
+
+model Foto {
   id        Int      @id @default(autoincrement())
-  email     String   @unique
-  password  String   // Vamos salvar a senha aqui
-  name      String?
+  url       String
+
+  carroId   Int
+  carro     Carro    @relation(fields: [carroId], references: [id], onDelete: Cascade)
+
   createdAt DateTime @default(now())
-} 
+
+  @@index([carroId])
+}
+
+///////////////////////////////////////////////////////
+// MODELO DE USUÁRIO
+///////////////////////////////////////////////////////
+
+model User {
+  id        String   @id @default(cuid())
+
+  name      String?
+  email     String   @unique
+  password  String
+
+  role      Role     @default(USER)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+}
